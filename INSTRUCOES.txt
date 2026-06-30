@@ -1,0 +1,95 @@
+========================================================
+SISTEMA DE QR CODE - FROTA
+Instruções de instalação passo a passo
+========================================================
+
+PASSO 1 - Abrir o Excel no Google Sheets
+-----------------------------------------
+1. Acesse drive.google.com no navegador
+2. Clique em "Novo" > "Upload de arquivo"
+3. Selecione o arquivo: ANALISE REVISÃO FROTAS.xlsx
+4. Após o upload, clique com o botão direito no arquivo
+5. Clique em "Abrir com" > "Planilhas Google"
+6. Uma nova aba vai abrir com a planilha. Deixe ela aberta.
+
+
+PASSO 2 - Abrir o editor de código (Apps Script)
+-------------------------------------------------
+1. Na planilha Google que abriu, clique no menu "Extensões"
+2. Clique em "Apps Script"
+3. Uma nova aba vai abrir com um editor de código
+
+
+PASSO 3 - Colar o código principal (Code.gs)
+---------------------------------------------
+1. No editor que abriu, você vai ver um arquivo "Code.gs" na lateral esquerda
+2. Clique nele para selecionar
+3. Selecione TODO o texto que já está lá (Ctrl+A) e DELETE
+4. Abra o arquivo Code.gs desta pasta e copie todo o conteúdo (Ctrl+A, Ctrl+C)
+5. Cole no editor (Ctrl+V)
+6. Clique no ícone de SALVAR (disquete) ou pressione Ctrl+S
+
+
+PASSO 4 - Criar o arquivo index.html
+--------------------------------------
+1. No editor, clique no "+" ao lado de "Arquivos" na lateral esquerda
+2. Escolha "HTML"
+3. Vai aparecer um campo para digitar o nome: escreva exatamente   index   (só isso)
+4. Pressione Enter
+5. Um arquivo index.html vai aparecer. Selecione todo o texto (Ctrl+A) e DELETE
+6. Abra o arquivo index.html desta pasta e copie todo o conteúdo
+7. Cole no editor e salve (Ctrl+S)
+
+
+PASSO 5 - Importar os dados do Excel
+--------------------------------------
+1. No editor, clique no menu suspenso que mostra as funções (fica no topo, próximo ao botão de Play)
+2. Selecione a função:   migrarDados
+3. Clique no botão Play (triângulo verde)
+4. Na primeira vez vai pedir permissão - clique em "Revisar permissões"
+5. Escolha sua conta Google e clique em "Avançado" > "Acessar (não seguro)"
+6. Confirme as permissões
+7. Rode a função novamente (botão Play)
+8. Uma caixa vai aparecer perguntando se quer continuar - clique em SIM
+9. Aguarde. Quando terminar vai mostrar quantos veículos foram importados.
+10. Volte para a planilha Google e veja se a aba "DADOS" foi criada corretamente
+
+
+PASSO 6 - Publicar o Web App (gera o link dos QR codes)
+---------------------------------------------------------
+1. No editor de Apps Script, clique em "Implantar" (botão azul no canto superior direito)
+2. Clique em "Nova implantação"
+3. Em "Tipo", selecione "Aplicativo da Web"
+4. Configure assim:
+   - Descrição: Frota QR Code
+   - Executar como: Eu (seu e-mail)
+   - Quem tem acesso: Qualquer pessoa
+5. Clique em "Implantar"
+6. Vai aparecer um LINK (URL longa) - COPIE e GUARDE esse link!
+   Exemplo: https://script.google.com/macros/s/XXXXXX.../exec
+
+
+PASSO 7 - Gerar os QR Codes para impressão
+-------------------------------------------
+1. Pegue o link que você copiou no Passo 6
+2. No final do link, acrescente:   ?action=qrcodes
+   Exemplo: https://script.google.com/macros/s/XXXXXX.../exec?action=qrcodes
+3. Abra esse link no navegador
+4. Vai aparecer uma página com o QR code de todos os veículos
+5. Clique em "Imprimir todos" e imprima em etiquetas ou papel normal
+6. Cole o QR code no veículo correspondente
+
+
+PASSO 8 - Testar
+-----------------
+1. Pegue o link do Passo 6
+2. Acrescente:   ?placa=XXXXX   (substitua XXXXX pela placa de um veículo)
+   Exemplo: https://script.google.com/macros/s/XXXXXX.../exec?placa=SVD4B44
+3. Abra no celular - deve mostrar a tela com as informações do veículo
+
+
+========================================================
+IMPORTANTE: Depois de qualquer alteração no código,
+você precisa criar uma nova implantação em "Implantar"
+para que as mudanças entrem em vigor.
+========================================================

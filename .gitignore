@@ -1,0 +1,8 @@
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Excel original (arquivo binário grande — mantido fora do versionamento)
+*.xlsx
+*.xls
