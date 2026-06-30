@@ -8,13 +8,14 @@ const HIST_ABA  = 'HISTORICO';
 // Cria o menu "Frota" na planilha ao abrir
 function onOpen() {
   SpreadsheetApp.getActiveSpreadsheet().addMenu('Frota', [
-    { name: '1. Criar abas (DADOS + HISTORICO)',   functionName: 'criarAbas' },
-    { name: '2. Importar Cavalos',                 functionName: 'migrarCavalo' },
-    { name: '3. Importar Carretas + Utilitários',  functionName: 'migrarCarretaUtil' },
-    { name: '4. Adicionar novas colunas (upgrade)', functionName: 'expandirDados' },
-    { name: '--- Diagnóstico ---',                 functionName: 'verificarDados' },
-    { name: 'Verificar dados importados',           functionName: 'verificarDados' },
-    { name: 'Ver colunas CAVALO',                   functionName: 'verColunasCavalo' },
+    { name: '1. Criar abas (DADOS + HISTORICO)',    functionName: 'criarAbas' },
+    { name: '2. Importar Cavalos',                  functionName: 'migrarCavalo' },
+    { name: '3. Importar Carretas + Utilitários',   functionName: 'migrarCarretaUtil' },
+    { name: '4. Adicionar novas colunas (upgrade)',  functionName: 'expandirDados' },
+    { name: '5. Atualizar com Relatório Frota 2026', functionName: 'atualizarComRelatorio' },
+    { name: '--- Diagnóstico ---',                  functionName: 'verificarDados' },
+    { name: 'Verificar dados importados',            functionName: 'verificarDados' },
+    { name: 'Ver colunas CAVALO',                    functionName: 'verColunasCavalo' },
   ]);
 }
 
@@ -555,6 +556,118 @@ function sn(val) {
   if (typeof val === 'number') return Math.round(val);
   const s = val.toString().replace(/[^\d]/g,'');
   return s ? parseInt(s) : '';
+}
+
+// ============================================================
+// ATUALIZAÇÃO COM RELATÓRIO FROTA 2026
+// Pré-requisito: aba "FROTA2026" com os dados da aba "PLACA NR" do Excel
+// ============================================================
+function atualizarComRelatorio() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  var frota = ss.getSheetByName('FROTA2026');
+  if (!frota) {
+    msg('Aba não encontrada',
+      'Crie uma aba chamada FROTA2026 nesta planilha e cole os dados\n' +
+      'da aba "PLACA NR" do arquivo "RELATORIO FROTA 2026.xlsx".\n\n' +
+      'Como fazer:\n' +
+      '1. Abra o Excel pelo Google Drive (converter para Sheets)\n' +
+      '2. Copie toda a aba PLACA NR (Ctrl+A → Ctrl+C)\n' +
+      '3. Volte nesta planilha, crie uma nova aba, renomeie para FROTA2026\n' +
+      '4. Cole (Ctrl+V)\n' +
+      '5. Rode esta função novamente');
+    return;
+  }
+
+  var dados = ss.getSheetByName('DADOS');
+  if (!dados) { msg('Erro', 'Aba DADOS não encontrada.'); return; }
+
+  // Carrega tudo na memória para escrita em lote (rápido)
+  var fRows  = frota.getDataRange().getValues();
+  var dRange = dados.getDataRange();
+  var dRows  = dRange.getValues();
+  var dHdr   = dRows[0];
+
+  // Índice nome → posição no array (0-based)
+  var CI = {};
+  dHdr.forEach(function(h, i) { CI[h] = i; });
+
+  // Índice placa normalizada → posição no array dRows (0-based; 0 = header)
+  var placaMap = {};
+  for (var r = 1; r < dRows.length; r++) {
+    var p = String(dRows[r][CI['Placa']] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    if (p.length >= 5) placaMap[p] = r;
+  }
+
+  // Mapeia nome do mês (sem acento) → índice 0-based
+  var MESES = {
+    'janeiro':0,'fevereiro':1,'marco':2,'abril':3,'maio':4,'junho':5,
+    'julho':6,'agosto':7,'setembro':8,'outubro':9,'novembro':10,'dezembro':11
+  };
+
+  // "Novembro: placas com finais 6, 7 e 8" → Date(último dia do mês em 2026)
+  function parseCRLV(texto) {
+    if (!texto) return null;
+    var t = String(texto).toLowerCase()
+              .normalize('NFD').replace(/[̀-ͯ]/g, '') // remove acentos/cedilha
+              .trim();
+    var m = t.match(/^([a-z]+)/);
+    if (!m) return null;
+    var mes = MESES[m[1]];
+    if (mes === undefined) return null;
+    return new Date(2026, mes + 1, 0); // último dia do mês, ano 2026
+  }
+
+  var atualizados    = 0;
+  var baixados       = 0;
+  var naoEncontrados = [];
+
+  // Estrutura da aba FROTA2026 (espelha PLACA NR do Excel):
+  //  0=Código(sem hífen)  1=Placa(com hífen)  2=Frota  3=Marca  4=Modelo
+  //  5=Tipo  6=Chassi  7=RENAVAN  8=CLASSE  9=PROPRIETÁRIO
+  //  10=FILIAL  11=SITUAÇÃO  12=ULTKMT  13=FINAL PLACA  14=VENCIMENTO
+  for (var i = 1; i < fRows.length; i++) {
+    var row      = fRows[i];
+    var situacao = String(row[11] || '').toUpperCase().trim();
+
+    var placa = String(row[0] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    if (placa.length < 5) continue;
+
+    if (situacao === 'BAIXADO') { baixados++; continue; }
+
+    var dIdx = placaMap[placa];
+    if (dIdx === undefined) { naoEncontrados.push(placa); continue; }
+
+    var marca        = String(row[3]  || '').trim(); // Marca
+    var modelo       = String(row[4]  || '').trim(); // Modelo
+    var proprietario = String(row[9]  || '').trim(); // PROPRIETÁRIO
+    var kmBruto      = row[12];                      // ULTKMT
+    var vencimento   = row[14];                      // VENCIMENTO
+
+    if (marca        !== '' && CI['Fabricante']   !== undefined) dRows[dIdx][CI['Fabricante']]   = marca;
+    if (modelo       !== '' && CI['Descricao']    !== undefined) dRows[dIdx][CI['Descricao']]    = modelo;
+    if (proprietario !== '' && CI['Operacao']     !== undefined) dRows[dIdx][CI['Operacao']]     = proprietario;
+
+    var kn = parseInt(String(kmBruto || '').replace(/\D/g, ''));
+    if (!isNaN(kn) && kn > 0 && CI['KM_Atual'] !== undefined) dRows[dIdx][CI['KM_Atual']] = kn;
+
+    var crlvDate = parseCRLV(vencimento);
+    if (crlvDate && CI['CRLV_Veiculo'] !== undefined) dRows[dIdx][CI['CRLV_Veiculo']] = crlvDate;
+
+    atualizados++;
+  }
+
+  // Escreve tudo de volta em uma única chamada (muito mais rápido que célula a célula)
+  dRange.setValues(dRows);
+
+  var resumo = atualizados + ' veículos atualizados.\n' +
+               baixados    + ' BAIXADOS ignorados (não existem mais na frota).\n';
+  if (naoEncontrados.length > 0) {
+    resumo += '\n' + naoEncontrados.length + ' placa(s) do relatório não encontradas no DADOS:\n';
+    resumo += naoEncontrados.slice(0, 30).join(', ');
+    if (naoEncontrados.length > 30) resumo += '\n... e mais ' + (naoEncontrados.length - 30);
+  }
+  msg('Atualização concluída!', resumo);
 }
 
 // vd / vn — usados por migrarCavalo (versão simplificada sem filtragem extra)
